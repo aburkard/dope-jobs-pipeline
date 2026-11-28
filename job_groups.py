@@ -242,6 +242,9 @@ def save_job_groups(conn, groups: dict, boards: list[tuple[str, str]] | None = N
         {where_scope}
     """
     with conn.cursor() as cur:
+        # Manual full runs and scheduled board runs can overlap. Compare against
+        # the last committed assignments before applying only the differences.
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext('dopejobs'), hashtext('save_job_groups'))")
         cur.execute(existing_query, params)
         existing = {job_id: job_group for job_id, job_group in cur.fetchall()}
 
