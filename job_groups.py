@@ -137,12 +137,26 @@ def compute_job_groups(conn, boards: list[tuple[str, str]] | None = None) -> tup
     """
     where_scope, params = _board_scope_sql(boards)
     with conn.cursor() as cur:
+        # A single snapshot keeps metadata and descriptions consistent. The SQL
+        # bucket may include more titles than Python's exact strip() grouping:
+        # that only fetches extra descriptions, never skips a possible match.
         cur.execute(f"""
-            SELECT id, ats, board_token, title, raw_json, content_hash
-            FROM pipeline_jobs
-            WHERE raw_json IS NOT NULL AND removed_at IS NULL
-            {where_scope}
-            ORDER BY board_token, title
+            WITH candidates AS (
+                SELECT id, ats, board_token, title, content_hash,
+                    CASE WHEN COUNT(*) OVER titles > 1 AND (
+                        BOOL_OR(COALESCE(content_hash, '') = '') OVER titles OR
+                        MIN(content_hash) OVER titles <> MAX(content_hash) OVER titles
+                    ) THEN id END AS detail_id
+                FROM pipeline_jobs
+                WHERE raw_json IS NOT NULL AND removed_at IS NULL
+                {where_scope}
+                WINDOW titles AS (PARTITION BY ats, board_token,
+                    regexp_replace(COALESCE(title, '') COLLATE "C", '[^A-Za-z0-9]', '', 'g'))
+            )
+            SELECT c.id, c.ats, c.board_token, c.title, detail.raw_json, c.content_hash
+            FROM candidates c
+            LEFT JOIN pipeline_jobs detail ON detail.id = c.detail_id
+            ORDER BY c.board_token, c.title
         """, params)
         rows = cur.fetchall()
 
@@ -254,15 +268,15 @@ def save_job_groups(conn, groups: dict, boards: list[tuple[str, str]] | None = N
     if changed_ids_out is not None:
         changed_ids_out.extend(changed_ids)
 
-    clear_query = f"""
-        UPDATE pipeline_jobs
-        SET job_group = NULL
-        WHERE removed_at IS NULL
-        {where_scope}
-    """
+    clear_ids = [jid for jid, old in existing.items() if old is not None and jid not in groups]
+    assignments = [(jid, group) for jid, group in groups.items() if existing.get(jid) != group]
     with conn.cursor() as cur:
-        cur.execute(clear_query, params)
-        if groups:
+        if clear_ids:
+            cur.execute(
+                "UPDATE pipeline_jobs SET job_group = NULL WHERE removed_at IS NULL AND id = ANY(%s)",
+                (clear_ids,),
+            )
+        if assignments:
             execute_values(
                 cur,
                 """
@@ -270,9 +284,9 @@ def save_job_groups(conn, groups: dict, boards: list[tuple[str, str]] | None = N
                 UPDATE pipeline_jobs AS pj
                 SET job_group = incoming.group_hash
                 FROM incoming
-                WHERE pj.id = incoming.job_id
+                WHERE pj.id = incoming.job_id AND pj.removed_at IS NULL
                 """,
-                [(job_id, group_hash) for job_id, group_hash in groups.items()],
+                assignments,
                 template="(%s, %s)",
             )
     conn.commit()

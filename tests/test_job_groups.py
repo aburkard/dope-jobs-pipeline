@@ -217,3 +217,6 @@ def test_save_job_groups_marks_rows_changed_when_group_size_changes(monkeypatch)
     changed_ids = save_job_groups(FakeConn(), {"a": "group-1", "b": "group-1"}, boards=[("greenhouse", "shared")])
 
     assert changed_ids == ["a", "b", "c"]
+    writes = [(sql, args) for sql, args in executed if "UPDATE pipeline_jobs" in sql]
+    assert len(writes) == 1
+    assert writes[0][1] == (["c"],)
