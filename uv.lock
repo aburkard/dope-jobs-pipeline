@@ -1,5 +1,5 @@
 version = 1
-revision = 2
+revision = 3
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -175,6 +175,17 @@ dependencies = [
 dev = [
     { name = "pytest" },
 ]
+scrape = [
+    { name = "beautifulsoup4" },
+    { name = "html2text" },
+    { name = "lxml" },
+    { name = "psycopg2-binary" },
+    { name = "pydantic" },
+    { name = "python-dateutil" },
+    { name = "python-dotenv" },
+    { name = "requests" },
+    { name = "tqdm" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -198,6 +209,17 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.0.2" }]
+scrape = [
+    { name = "beautifulsoup4" },
+    { name = "html2text" },
+    { name = "lxml" },
+    { name = "psycopg2-binary" },
+    { name = "pydantic" },
+    { name = "python-dateutil" },
+    { name = "python-dotenv" },
+    { name = "requests" },
+    { name = "tqdm" },
+]
 
 [[package]]
 name = "filelock"
