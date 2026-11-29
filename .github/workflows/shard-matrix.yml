@@ -1,0 +1,32 @@
+name: Plan custom scrape shards
+
+on:
+  workflow_call:
+    inputs:
+      total_shards:
+        type: string
+        required: true
+      max_shards:
+        type: number
+        required: true
+    outputs:
+      shards:
+        value: ${{ jobs.plan.outputs.shards }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-slim
+    outputs:
+      shards: ${{ steps.matrix.outputs.shards }}
+    steps:
+      - id: matrix
+        env:
+          TOTAL_SHARDS: ${{ inputs.total_shards }}
+          MAX_SHARDS: ${{ inputs.max_shards }}
+        run: |
+          if ! shards=$(jq -cen --arg n "$TOTAL_SHARDS" --argjson max "$MAX_SHARDS" \
+            '$n | select(test("^[0-9]+$")) | tonumber | select(. >= 1 and . <= $max) | [range(.)]'); then
+            echo "::error::total_shards must be a whole number from 1 through $MAX_SHARDS"
+            exit 1
+          fi
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"

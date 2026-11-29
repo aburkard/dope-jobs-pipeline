@@ -23,6 +23,19 @@ dependencies = [
 ]
 
 [dependency-groups]
+# The two scrape workflows run pipeline.py with --skip-parse and --skip-load.
+# uv resolves these names against the same lockfile as the full environment.
+scrape = [
+    "beautifulsoup4",
+    "html2text",
+    "lxml",
+    "psycopg2-binary",
+    "pydantic",
+    "python-dateutil",
+    "python-dotenv",
+    "requests",
+    "tqdm",
+]
 dev = [
     "pytest>=9.0.2",
 ]
